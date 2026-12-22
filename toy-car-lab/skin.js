@@ -10,8 +10,11 @@ const CID = Object.keys(COLORS);
 const rr = (x, y, hx, hy, r) => { const a = Math.abs(x) - hx + r, b = Math.abs(y) - hy + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r; };
 const seg = (x, y, a, b, c, d) => { const u = c - a, v = d - b, t = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v))); return Math.hypot(x - a - u * t, y - b - v * t); };
 
-/* q = mesh quality: 1 is full. The stunt game uses less on a phone. */
-function buildSkin(car, q = 1) {
+/* Door numbers as lines, in millimetres. */
+const DIGIT = { 7: [[-4.5, 40, 4.5, 40], [4.5, 40, -1.5, 28]], 1: [[-2.8, 37.4, 0.6, 40], [0.6, 40, 0.6, 28]], 3: [[-4, 40, 4, 40], [4, 40, 4, 28], [4, 28, -4, 28], [-2, 34, 4, 34]], 5: [[4, 40, -4, 40], [-4, 40, -4, 34], [-4, 34, 4, 34], [4, 34, 4, 28], [4, 28, -4, 28]], 9: [[4, 34, -4, 34], [-4, 34, -4, 40], [-4, 40, 4, 40], [4, 40, 4, 28], [4, 28, -3.5, 28]] };
+/* q = mesh quality: 1 is full. The games use less on a phone. opt.num = door number, opt.roofNum = the number is also on the roof. */
+function buildSkin(car, q = 1, opt = {}) {
+  const lines = DIGIT[opt.num || 7], digit = (x, y) => { let m = 1e9; for (const l of lines) m = Math.min(m, seg(x, y, l[0], l[1], l[2], l[3])); return m - 1.35; };
   const rest = i => [car.pos[3 * i] * 1000, car.pos[3 * i + 1] * 1000, car.pos[3 * i + 2] * 1000];
   const cells = car.cells.map(c => {
     const n = c.n.map(rest), o = [0, 1, 2].map(a => n.reduce((s, q) => s + q[a], 0) / 8);
@@ -60,18 +63,19 @@ function buildSkin(car, q = 1) {
   reg((c, f) => cab(c) && rear(f), 'glass', 1, p => rr(p[2] * 40 / hz(p[1]), p[1] - 62.2, 32.5, 8.8, 4));
   reg((c, f) => cab(c) && side(f), 'glass', 1, p => rr(sx(p[0], p[1]) - 16.5, p[1] - 62, 19, 9, 3));
   reg((c, f) => cab(c) && side(f), 'glass', 1, p => rr(sx(p[0], p[1]) + 20, p[1] - 62, 14, 9, 3));
-  const stripe = (c, f) => top(f) || (body(c) && (front(f) || rear(f)));
+  const stripe = (c, f) => (top(f) && !(opt.roofNum && cab(c))) || (body(c) && (front(f) || rear(f)));
   const roof = (c, f) => cab(c) && top(f);
   reg((c, f) => !(c.grid === 'wing') && stripe(c, f), 'trim', 0, p => p[2] - 9, p => -9 - p[2]);
   for (const s of [-1, 1]) reg((c, f) => !(c.grid === 'wing') && stripe(c, f), 'trim', 0, p => p[2] - s * 12.5 - 1.2, p => s * 12.5 - 1.2 - p[2]);
-  for (const s of [-1, 1]) { /* crash test marks on the roof */
+  if (opt.roofNum) { const k = 1.75; reg(roof, 'trim', 0, p => Math.hypot(p[0] + 15.5, p[2]) - 17.5); reg(roof, 'dark', 0, p => digit(p[2] / k, (p[0] + 15.5) / k + 34)); }
+  else for (const s of [-1, 1]) { /* crash test marks on the roof */
     reg(roof, 'trim', 0, p => Math.hypot(p[0] + 15.5, p[2] - s * 23) - 6.6);
     reg(roof, 'dark', 0, p => Math.hypot(p[0] + 15.5, p[2] - s * 23) - 6, p => (p[0] + 15.5), p => (p[2] - s * 23));
     reg(roof, 'dark', 0, p => Math.hypot(p[0] + 15.5, p[2] - s * 23) - 6, p => -(p[0] + 15.5), p => -(p[2] - s * 23));
   }
   reg((c, f) => body(c) && side(f), 'trim', 0, p => Math.hypot(p[0], p[1] - 34) - 11.5);
-  reg((c, f) => body(c) && side(f) && f.s === 1, 'dark', 0, p => Math.min(seg(p[0], p[1], -4.5, 40, 4.5, 40), seg(p[0], p[1], 4.5, 40, -1.5, 28)) - 1.35);
-  reg((c, f) => body(c) && side(f) && f.s === 0, 'dark', 0, p => Math.min(seg(-p[0], p[1], -4.5, 40, 4.5, 40), seg(-p[0], p[1], 4.5, 40, -1.5, 28)) - 1.35);
+  reg((c, f) => body(c) && side(f) && f.s === 1, 'dark', 0, p => digit(p[0], p[1]));
+  reg((c, f) => body(c) && side(f) && f.s === 0, 'dark', 0, p => digit(-p[0], p[1]));
   for (const x of [-40, 40]) reg((c, f) => body(c) && side(f), 'seam', 2, p => p[0] - x - 0.45, p => x - 0.45 - p[0]);
   for (const x of [-92, 92]) reg((c, f) => body(c) && (side(f) || top(f)), 'seam', 2, p => p[0] - x - 0.4, p => x - 0.4 - p[0]);
   reg((c, f) => body(c) && top(f), 'seam', 2, p => p[0] - 47.6, p => 46.8 - p[0]);
@@ -192,7 +196,7 @@ function buildSkin(car, q = 1) {
     const a = col.array, m = ramp.length - 1; for (let i = 0; i < nv; i++) { const c = ramp[Math.max(0, Math.min(m, Pv[pid[i]] * m | 0))]; a[3 * i] = c.r; a[3 * i + 1] = c.g; a[3 * i + 2] = c.b; } col.needsUpdate = true;
   }
   function setPaint(hex) { palette[0].set(hex); palette[CID.indexOf('raw')].set(hex).lerp(new THREE.Color('#8a8d96'), 0.45); palette[CID.indexOf('seam')].set(hex).multiplyScalar(0.18); }
-  return { geo, update, paint, heat, setPaint, tris: idx.length / 3, points: np };
+  return { geo, update, paint, heat, setPaint, tris: idx.length / 3, points: np, raw: { nodes, weights, pid, cid, idx, pts, groups, names: CID, colors: COLORS } };
 }
 root.Lab.buildSkin = buildSkin;
 })(window);
