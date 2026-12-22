@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Toy car stunt</title>
+<meta name="claude:search" content="A 3D stunt driving game with a toy car that bends, dents and loses parts. Drive through loops, jumps, presses, hammers and narrow bridges, and finish with little damage to get three stars. Three courses and four car materials. Play with touch controls on a phone or with the keyboard on a computer. Blue toy car on a white track above a bright yellow floor. Also: soft-body car game, crash physics, obstacle course.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#ffc21f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--floor:#ffc21f;--ink:#17181c;--soft:#5a5c66;--blue:#1746d1;--red:#d8171f;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{margin:0;background:var(--floor);color:var(--ink);font:16px/1.35 Rubik,ui-rounded,"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+h1,h2,p{margin:0}button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* Drive screen */
+#hud{position:fixed;inset:0;pointer-events:none}
+#bar{position:absolute;top:calc(10px + var(--t));left:calc(12px + var(--l));right:calc(12px + var(--r));display:flex;gap:8px;align-items:flex-start}
+#dmg{background:#fff;border-radius:12px;padding:7px 12px 9px;width:min(300px,46vw)}
+#dmg p{display:flex;justify-content:space-between;font-size:14px;font-weight:500}#dmg b{font-size:20px;line-height:1;font-variant-numeric:tabular-nums}
+#meter{position:relative;height:12px;border-radius:6px;background:#e4e5e9;margin-top:5px;overflow:hidden}
+#meter i{position:absolute;inset:0 auto 0 0;width:0;background:var(--red);border-radius:6px}
+#meter s{position:absolute;top:0;bottom:0;width:3px;background:#fff}
+#clock{background:#fff;border-radius:12px;padding:8px 12px;font-weight:700;font-size:20px;font-variant-numeric:tabular-nums;line-height:28px;margin-left:auto}
+.tool{pointer-events:auto;width:44px;height:44px;border-radius:12px;background:#fff;display:grid;place-items:center;flex:none}
+.tool svg,.pad svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#hint{position:absolute;top:calc(78px + var(--t));left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:7px 14px;font-weight:500;font-size:16px;white-space:nowrap;max-width:94vw}
+#hint.bad{background:var(--red)}
+#prog{position:absolute;left:0;right:0;top:0;height:5px;background:#0002}#prog i{display:block;height:100%;width:0;background:var(--blue)}
+#touch>*{position:absolute;pointer-events:auto;touch-action:none}
+#steer{left:0;bottom:0;width:50vw;height:min(48vh,320px)}
+#track{position:absolute;left:calc(20px + var(--l));bottom:calc(26px + var(--b));width:min(190px,42vw);height:76px;border-radius:38px;background:#ffffffa8;border:2px solid #fff;display:flex;justify-content:space-between;align-items:center;padding:0 14px}
+#knob{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;background:var(--ink)}
+.pad{border-radius:22px;font-weight:700;font-size:16px;display:grid;place-items:center;color:#fff}
+#gas{right:calc(18px + var(--r));bottom:calc(20px + var(--b));width:92px;height:122px;background:var(--blue)}
+#brake{right:calc(122px + var(--r));bottom:calc(20px + var(--b));width:76px;height:84px;background:var(--ink)}
+.pad.on{filter:brightness(1.35)}
+/* Menu and result */
+.sheet{position:fixed;background:#fff;display:flex;flex-direction:column;gap:14px;overflow:auto}
+#menu{left:0;top:0;bottom:0;width:min(400px,46vw);padding:calc(22px + var(--t)) 22px calc(18px + var(--b)) calc(22px + var(--l))}
+h1{font-size:clamp(30px,5vw,44px);line-height:1;font-weight:800}
+h2{font-size:16px;font-weight:700;margin-bottom:6px}
+#menu>p{color:var(--soft)}
+#courses{display:grid;gap:6px}
+#courses button{text-align:left;border-radius:12px;background:#f3f4f6;padding:9px 12px;display:grid;grid-template-columns:1fr auto;gap:0 8px;min-height:56px;align-items:center}
+#courses b{font-size:17px}#courses span{grid-column:1/-1;font-size:14px;color:var(--soft)}
+#courses button[aria-pressed=true]{background:var(--blue);color:#fff}#courses button[aria-pressed=true] span{color:#fff}
+.stars{display:inline-flex;gap:2px}.stars svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}.stars .on{fill:var(--floor);stroke:var(--ink)}
+#courses [aria-pressed=true] .on{stroke:#fff}
+.pick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.pick button{min-height:44px;border-radius:10px;background:#f3f4f6;font-size:15px;font-weight:500}
+.pick button[aria-pressed=true]{background:var(--ink);color:#fff}
+#carsay{font-size:14px;color:var(--soft);margin-top:6px}
+#paints{display:flex;gap:4px}#paints button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}#paints button::before{content:"";width:30px;height:30px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px #0003}#paints button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ink)}
+.go{min-height:56px;border-radius:14px;background:var(--red);color:#fff;font-weight:800;font-size:20px;width:100%;flex:none}.go:hover{background:#b91219}
+.alt{min-height:48px;border-radius:12px;background:#f3f4f6;font-weight:700}
+#foot{position:sticky;bottom:calc(-18px - var(--b));background:#fff;padding:8px 0 calc(18px + var(--b));margin:auto 0 calc(-18px - var(--b))}
+#keys{font-size:14px;color:var(--soft)}
+#end,#pause{left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100vw - 32px));max-height:calc(100vh - 24px);border-radius:20px;padding:22px}
+@media(min-width:900px){#end{left:auto;right:32px;transform:translateY(-50%)}}
+@media(max-width:640px) and (orientation:portrait){#end{top:auto;bottom:calc(16px + var(--b));transform:translateX(-50%)}}
+#end h2,#pause h2{font-size:30px;line-height:1.05;font-weight:800;margin:0}
+#end .stars svg{width:52px;height:52px}#end .stars{gap:6px}
+#end dl{margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#end dt{font-size:14px;color:var(--soft)}#end dd{margin:0;font-size:22px;font-weight:700}
+.two button[hidden]+button{grid-column:1/-1}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:640px) and (orientation:portrait){#menu{top:auto;width:100%;max-height:66vh;border-radius:20px 20px 0 0;padding:18px 16px calc(14px + var(--b));gap:11px}h1{font-size:32px}#courses button>span:last-child{display:none}#courses button{min-height:46px;padding:4px 12px}#keys{display:none}#foot{margin-bottom:calc(-14px - var(--b))}#dmg{width:42vw}#hint{font-size:15px}}
+@media(max-height:480px){#menu{width:min(430px,54vw);gap:10px;padding-top:12px}#courses button>span:last-child,#keys,#menu>p{display:none}#courses{grid-template-columns:repeat(3,minmax(0,1fr))}#courses button{min-height:56px;padding:6px 10px;grid-template-columns:1fr;gap:2px}#courses b{font-size:15px}h1{font-size:28px}.go{min-height:48px}#hint{top:calc(64px + var(--t))}#end,#pause{padding:14px 18px;gap:9px}#end .stars svg{width:36px;height:36px}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="3D view of the toy car and the track"></canvas>
+<div id="hud" hidden>
+ <div id="prog"><i></i></div>
+ <div id="bar">
+  <div id="dmg"><p><span>Damage</span><b>0%</b></p><div id="meter"><i></i><s style="left:20%"></s><s style="left:50%"></s></div></div>
+  <div id="clock">0.0</div>
+  <button class="tool" id="b-back" aria-label="Put the car back"><svg viewBox="0 0 24 24"><path d="M4 9h10a5.500 5.500 0 0 1 0 11H8M8 4 3 9l5 5"/></svg></button>
+  <button class="tool" id="b-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+ </div>
+ <div id="hint" role="status" hidden></div>
+ <div id="touch" hidden>
+  <div id="steer" aria-label="Steer"><div id="track"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#17181c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#17181c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg><div id="knob"></div></div></div>
+  <div class="pad" id="brake" role="button" aria-label="Brake and reverse">Brake</div><div class="pad" id="gas" role="button" aria-label="Gas">Gas</div>
+ </div>
+</div>
+<section class="sheet" id="menu" aria-label="Menu">
+ <h1>Toy car stunt</h1>
+ <p>Drive to the finish. Keep the damage low.</p>
+ <div id="courses" role="group" aria-label="Course"></div>
+ <div><h2>Car</h2><div id="cars" class="pick" role="group" aria-label="Car"></div><p id="carsay"></p></div>
+ <div id="paints" role="group" aria-label="Paint"></div>
+ <p id="keys">Keys: arrows or W A S D to drive, Space to brake, R to put the car back, P to pause.</p>
+ <div id="foot"><button class="go" id="go">Drive</button></div>
+</section>
+<section class="sheet" id="pause" aria-label="Pause" hidden><h2>Pause</h2><button class="go" id="p-go">Continue</button><div class="two"><button class="alt" id="p-again">Start again</button><button class="alt" id="p-menu">Menu</button></div><button class="alt" id="p-help"></button><button class="alt" id="p-sound"></button></section>
+<section class="sheet" id="end" aria-label="Result" hidden><h2 id="e-title"></h2><div class="stars" id="e-stars"></div><p id="e-text"></p><dl><div><dt>Damage</dt><dd id="e-dmg"></dd></div><div><dt>Time</dt><dd id="e-time"></dd></div><div><dt>Falls</dt><dd id="e-falls"></dd></div></dl><button class="go" id="e-next"></button><div class="two"><button class="alt" id="e-again">Drive again</button><button class="alt" id="e-menu">Menu</button></div></section>
+<!--SCRIPTS-->
+</body>
+</html>

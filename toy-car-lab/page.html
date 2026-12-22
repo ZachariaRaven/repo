@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Toy car test lab</title>
+<meta name="claude:search" content="A 3D toy car test lab with a real-time physics engine. Select one of nine stress tests (drop, wall crash, press, weight drop, bend, twist, pull, shake, ramp jump), set the load and the material, and see the car dent, tear and lose parts. It shows a load curve, peak load, shock, a stress colour map, slow motion and a replay. Blue toy car on a bright yellow test floor. Also: crash test simulator, soft-body car.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--floor:#ffc21f;--ink:#17181c;--soft:#5a5c66;--line:#dfe0e4;--panel:#fff;--blue:#1746d1;--red:#d8171f;--tint:#eef2ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--floor);color:var(--ink);font:16px/1.4 Rubik,ui-rounded,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#app{display:grid;grid-template:"side stage" minmax(0,1fr) "side data" auto/340px minmax(0,1fr);height:100%}
+#side{grid-area:side;background:var(--panel);display:flex;flex-direction:column;min-height:0}
+#set{overflow:auto;padding:18px 18px 8px;flex:1}
+h1{font-size:30px;line-height:1.05;font-weight:700;margin-bottom:16px}
+h2{font-size:16px;font-weight:700;margin:20px 0 8px}
+#tests{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#tests button{min-height:76px;padding:8px 2px 7px;border-radius:10px;background:#f3f4f6;font-size:14px;font-weight:500;display:grid;justify-items:center;align-content:space-between}
+#tests svg{width:46px;height:34px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tests button:hover{background:#e7e9ee}
+#tests button[aria-pressed=true]{background:var(--blue);color:#fff}
+#say{margin-top:12px;color:var(--soft);font-size:15px}
+.row{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-top:12px;font-size:15px;align-items:center}
+.row output{font-weight:700;font-variant-numeric:tabular-nums}
+.row input[type=range]{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--blue)}
+.row select{height:44px;border:1.5px solid var(--line);border-radius:8px;padding:0 8px;background:#fff;font-size:16px}
+.pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pick button{min-height:44px;border-radius:8px;border:1.5px solid var(--line);font-size:15px;padding:4px 8px}
+.pick button[aria-pressed=true]{border-color:var(--blue);background:var(--tint);font-weight:700}
+#matnote{font-size:14px;color:var(--soft);margin-top:8px}
+#paints{display:flex;gap:4px}
+#paints button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+#paints button::before{content:"";width:30px;height:30px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px #0003}
+#paints button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ink)}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:8px;font-size:15px}
+.check input{width:22px;height:22px;accent-color:var(--blue);flex:none}
+details{margin:10px 0 14px;font-size:14px;color:var(--soft)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;color:var(--ink)}
+details p+p{margin-top:8px}
+#run{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px 18px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--panel)}
+#run button{height:52px;border-radius:10px;font-weight:700;font-size:17px;padding:0 18px}
+#go{background:var(--red);color:#fff}#go:hover{background:#b91219}
+#fix{background:#f3f4f6}#fix:hover{background:#e7e9ee}
+#stage{grid-area:stage;position:relative;overflow:hidden;min-height:0}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline-offset:-4px}
+.float{position:absolute;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+.float>*{pointer-events:auto}
+#top{top:14px;left:14px;right:14px;justify-content:space-between}
+.seg{display:flex;background:#fff;border-radius:10px;padding:3px}
+.seg button{min-height:44px;padding:0 13px;border-radius:8px;font-size:15px;font-weight:500;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+#low{bottom:14px;left:14px;right:14px;justify-content:space-between;align-items:flex-end}
+#legend{background:#fff;border-radius:10px;padding:9px 12px;font-size:14px;width:236px}
+#legend i{display:block;height:10px;border-radius:5px;margin:6px 0 3px}
+#legend div{display:flex;justify-content:space-between}
+#verdict{position:absolute;left:14px;top:76px;background:#fff;border-radius:12px;padding:12px 16px;max-width:min(360px,calc(100% - 28px));pointer-events:none}
+#verdict b{display:block;font-size:22px;line-height:1.15}
+#verdict span{font-size:15px}
+#verdict[data-k=fail]{background:var(--red);color:#fff}#verdict[data-k=dam]{background:var(--ink);color:#fff}
+#hand{background:#fff;border-radius:10px;min-height:44px;padding:0 14px;font-size:15px;font-weight:500}
+#hand[aria-pressed=true]{background:var(--ink);color:#fff}
+#data{grid-area:data;background:var(--panel);border-left:1px solid var(--line);display:grid;grid-template-columns:minmax(230px,290px) minmax(0,1fr);gap:8px 22px;padding:12px 18px 14px}
+#nums{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;align-content:center;margin:0}
+#nums div:first-child{grid-column:1/-1}
+#nums dt{font-size:14px;color:var(--soft)}
+#nums dd{margin:0;font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap}
+#nums div:first-child dd{font-size:36px;line-height:1.05}
+#nums small{font-size:14px;font-weight:500;color:var(--soft)}
+#tabs{display:flex;gap:4px;margin-bottom:4px}
+#tabs{overflow-x:auto}#tabs button{white-space:nowrap;min-height:44px;padding:0 9px;font-size:15px;font-weight:500;color:var(--soft);border-bottom:3px solid transparent}
+#tabs button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+.pane{height:186px;overflow:auto;position:relative}
+#p-curve{overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) 44px}
+#plot{position:relative}#plot canvas{position:absolute;inset:0;width:100%;height:100%}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:13px;padding:4px 8px;border-radius:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#rep{display:flex;gap:10px;align-items:center;font-size:14px}
+#rep button{min-width:104px;min-height:40px;border-radius:8px;background:#f3f4f6;font-weight:500}
+#rep input{flex:1;accent-color:var(--ink);height:40px;margin:0}
+#rep :disabled{opacity:.45;cursor:default}
+#parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:5px 18px;margin:0;padding:0;list-style:none;font-size:14px}
+#parts li{display:grid;grid-template-columns:1fr auto;gap:2px 8px}
+#parts u{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden;text-decoration:none}
+#parts s{display:block;height:100%;background:var(--blue)}
+#parts li[data-off] b{color:var(--red)}#parts li[data-off] s{background:var(--red)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:500;color:var(--soft);position:sticky;top:0;background:#fff}
+th,td{padding:5px 12px 5px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+.none{color:var(--soft);padding:14px 0;font-size:15px}
+#copy{margin-left:auto}
+[hidden]{display:none!important}
+@media(max-width:900px){
+ html,body{height:auto}
+ #app{height:auto;grid-template:"stage" max(46svh,320px) "data" auto "side" auto/minmax(0,1fr)}
+ #stage{position:sticky;top:0;z-index:2}
+ #data{border:0;border-top:1px solid var(--line);padding:12px 16px}
+ #side{display:contents}#set{grid-area:side;background:var(--panel);padding:6px 16px 90px;overflow:visible}
+ h1{margin:14px 0}
+ #run{position:fixed;z-index:3;left:0;right:0;bottom:0;padding-inline:16px}
+ #top{top:8px;left:8px;right:8px}#low{bottom:8px;left:8px;right:8px}
+ .seg button{padding:0 9px;font-size:14px}
+ #verdict{top:auto;bottom:62px;left:8px;padding:8px 12px}#verdict b{font-size:16px}#verdict span{display:none}#legend{width:190px;padding:6px 10px}
+}
+@media(max-width:620px){#data{grid-template-columns:minmax(0,1fr)}#nums{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px}#nums dd{font-size:18px}.pane{height:200px}#speeds button:nth-child(4){display:none}}
+</style>
+</head>
+<body>
+<main id="app">
+<section id="side" aria-label="Test settings">
+ <div id="set">
+  <h1>Toy car test lab</h1>
+  <div id="tests" role="group" aria-label="Test"></div>
+  <p id="say"></p>
+  <div id="params"></div>
+  <h2>Car material</h2>
+  <div id="mats" class="pick" role="group" aria-label="Car material"></div>
+  <p id="matnote"></p>
+  <div class="row"><label for="joint">Joint strength</label><output id="jointO"></output><input type="range" id="joint" min="0.3" max="3" step="0.1" value="1"></div>
+  <div class="row"><label for="temp">Temperature</label><output id="tempO"></output><input type="range" id="temp" min="-40" max="100" step="5" value="20"></div>
+  <label class="check" for="keep"><input type="checkbox" id="keep">Keep the damage for the next test</label>
+  <h2>Paint</h2>
+  <div id="paints" role="group" aria-label="Paint"></div>
+  <details><summary>How the physics engine works</summary>
+   <p>The car has 452 mass points and 2,896 springs. At a low load, a spring goes back to its length. At its yield load, it keeps a dent. At its limit, it breaks. Joints hold the 14 parts together. A joint wears when the load is more than 45% of its strength.</p>
+   <p>The engine calculates 5,000 to 13,000 steps for each second of test time. The material sets the number. The car is 240 mm long.</p>
+   <p>The materials are softer than real materials, so that a browser can calculate them. Use the results to compare designs. Do not use them as safety data.</p></details>
+ </div>
+ <div id="run"><button id="go">Start test</button><button id="fix">Repair car</button></div>
+</section>
+<section id="stage" aria-label="Test area">
+ <canvas id="view" tabindex="0" aria-label="3D view of the toy car. Drag to turn the view. Scroll to zoom."></canvas>
+ <div id="top" class="float">
+  <div class="seg" id="views" role="group" aria-label="Colour view"></div>
+  <div class="seg" id="speeds" role="group" aria-label="Test speed"></div>
+ </div>
+ <div id="verdict" role="status" hidden><b></b><span></span></div>
+ <div id="low" class="float">
+  <div id="legend" hidden><span></span><i></i><div><span>0%</span><span id="legmax"></span></div></div>
+  <button id="hand" aria-pressed="true" title="When this is on, drag the car to pull it">Pull by hand</button>
+ </div>
+</section>
+<section id="data" aria-label="Results">
+ <dl id="nums">
+  <div><dt id="loadname">Load</dt><dd id="n-load">0</dd></div>
+  <div><dt>Peak load</dt><dd id="n-peak">0</dd></div><div><dt>Peak shock</dt><dd id="n-g">0</dd></div>
+  <div><dt>Shape change</dt><dd id="n-dent">0</dd></div><div><dt>Broken joints</dt><dd id="n-join">0</dd></div>
+ </dl>
+ <div>
+  <div id="tabs" role="tablist"><button role="tab" id="t-curve" aria-controls="p-curve" aria-selected="true">Load curve</button><button role="tab" id="t-parts" aria-controls="p-parts" aria-selected="false">Parts</button><button role="tab" id="t-log" aria-controls="p-log" aria-selected="false">Test log</button><button id="copy" hidden>Copy log</button></div>
+  <div class="pane" id="p-curve" role="tabpanel" aria-labelledby="t-curve"><div id="plot"><canvas id="curve"></canvas><div id="tip" hidden></div></div>
+   <div id="rep"><button id="play" disabled>Replay</button><input type="range" id="scrub" min="0" max="1" value="0" disabled aria-label="Replay position"><span id="when"></span></div></div>
+  <div class="pane" id="p-parts" role="tabpanel" aria-labelledby="t-parts" hidden><ul id="parts"></ul></div>
+  <div class="pane" id="p-log" role="tabpanel" aria-labelledby="t-log" hidden><p class="none" id="nolog">The log is empty. Start a test to add a result.</p><table id="log" hidden><thead><tr><th>Test</th><th>Material</th><th>Peak load</th><th>Shock</th><th>Shape</th><th>Joints</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+ </div>
+</section>
+</main>
+<!--SCRIPTS-->
+</body>
+</html>
