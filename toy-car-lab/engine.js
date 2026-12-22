@@ -277,6 +277,7 @@ class Sim {
       for (let i = 0; i < n; i++) this.age[i] += h;
     }
     if (this.grab) this.pullGrab();
+    if (this.extra) this.extra(this); // more forces, for example from the stunt game
     for (const c of this.colliders) this.contact(c);
     let gx = 0, gt = 0; /* load on the moving grip: force and torque about the x axis */
     for (let i = 0, q = 0; i < n; i++, q += 3) {
